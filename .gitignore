@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+coverage.json
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.vercel/
+
+# Hardhat
+contracts/artifacts/
+contracts/cache/
+contracts/types/
+contracts/fhevmTemp/
+contracts/deployments/localhost/
+contracts/deployments/hardhat/

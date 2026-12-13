@@ -1,0 +1,53 @@
+# Decisions
+
+## 2026-12-05: Concept
+Chose a king-of-the-hill siege game built on a Colonel Blotto duel (100 soldiers across 5 gates) over SAFECRACKER (too close to Crackd) and CARTEL (needs several live players, hard to demo).
+Why: the King's garrison stays encrypted across many sieges, each fight leaks only one public bit, and attackers collect private intel. Nothing comparable was found among fhEVM entries. The closest rival is Snare (async defender), which reveals cells as raiders explore.
+
+## 2026-12-05: Name
+"Holdfast" was rejected because *Holdfast: Nations At War* is a commercial game. Chose **FOGKEEP**: no exact-match game found. This was a web search, not a trademark search.
+
+## 2026-12-09: Toolchain (to confirm with a smoke test on day 1)
+- Contracts: `@fhevm/solidity` ^0.11 (`FHE.sol`, `ZamaEthereumConfig`), Hardhat template v0.4.1 with `@fhevm/hardhat-plugin` for mock-mode tests.
+- Public decryption is a three-step flow: `FHE.makePubliclyDecryptable` → off-chain `publicDecrypt` → `FHE.checkSignatures` in a resolve call. There is no oracle callback.
+- Randomness: `FHE.randEuint8(upperBound)`, where the bound is a power of 2. It works in transactions only.
+- Frontend SDK: the docs now point to `@zama-fhe/sdk` / `@zama-fhe/react-sdk` (3.x), while the template pins `@zama-fhe/relayer-sdk` 0.4.x. Decide with a smallest-possible encrypt + decrypt test against Sepolia before building UI.
+- Node: building on v26. Hardhat may warn, so fall back to an older LTS if it breaks.
+
+## 2026-12-09: Day 1 contract results
+- `contracts/contracts/Fogkeep.sol` compiles with the template toolchain on Node v26. Hardhat works, so no Node downgrade is needed.
+- 15/15 mock-mode tests pass (`npx hardhat test`): genesis fallback, ACL privacy, deterministic breach/hold, silent invalid split, pending lock, double-resolve, forged cleartext, ally sharing, chronicle unseal with client-side recomputation of every gate, reinforce shift limit, and HCU budget.
+- Measured HCU: `laySiege` 2.38M total / 0.72M depth; `reinforce` 2.88M / 0.75M. Limits are 20M / 5M, so fog stays on both sides with plenty of headroom.
+- Design details fixed in code:
+  - Sums are checked in `euint16`, so five values of up to 255 can't wrap around to 100.
+  - An invalid attack yields `gatesWon = 0`.
+  - The breaching army becomes the garrison.
+  - `unsealChronicle` is paginated.
+  - `reinforce` is allowed after every 3 repels, with a hidden L1 shift of at most 30.
+  - Only one siege can be pending at a time, and anyone can resolve it with the KMS proof.
+- Tests must use only deterministic fights (no defending gate at 0 vs an attack of 0), because fog is truly random.
+
+## 2026-12-12: Sepolia deployment (verified live)
+- Fogkeep: `0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5` (deploy tx `0x76b2e96d…1aa1`).
+- Secrets: `hardhat vars` are stored under `%APPDATA%` and were not visible from every shell on this machine. Switched to `contracts/.env` (git-ignored, Node `process.loadEnvFile`) with `hardhat vars` as a fallback.
+- `scripts/smoke.ts` ran end to end on Sepolia via the real relayer:
+  - claim: ~43 s
+  - laySiege: ~37 s, 6.87M gas
+  - private dispatch userDecrypt: ~4 s, returned "1 gate fell"
+  - publicDecrypt + resolveSiege with KMS proof: ~20 s, returned `breached=false`, repelled=1
+- The frontend must show honest progress for roughly 40 s of sealing plus 20 s of resolving. This becomes the march and fog animation.
+
+## 2026-12-13: Frontend
+- **Vite + React SPA instead of Next.js:** the relayer SDK is browser WASM, there are no server routes to justify SSR, and it means fewer dependencies on a flaky network. Uses ethers v6 BrowserProvider directly (no wagmi).
+- `@zama-fhe/relayer-sdk` 0.4.1 `/web` with `SepoliaConfig`. Verified in a real browser: `encryptSplit` returned 5 handles plus a 358-byte input proof from `relayer.testnet.zama.org/v2` (~43 s cold, including WASM and key download). The app now warms the SDK up on page load.
+- User decryption uses one EIP-712 permit per session (keypair in memory only). The app retries while the coprocessor catches up.
+- **Practice mode** (no wallet): same rules simulated locally against a hidden random garrison, labelled off-chain everywhere. It lets judges feel the deduction loop in seconds.
+- The "What the world sees" feed shows the single public bit per siege next to sealed placeholders.
+- Camera uses `setViewOffset` so the keep sits centred beside the war table on wide screens. On narrow screens the stage becomes an in-flow band.
+- Typecheck and build pass. Bundle: app 233 kB gz, 3D chunk 245 kB gz (lazy), tfhe WASM 1.3 MB gz.
+
+## 2026-12-09: Visuals and sound
+- The 3D keep is procedural (React Three Fiber, low-poly geometry authored in code). No Blender and no third-party models.
+- Fog is the encryption metaphor: unknown state is fogged, decrypted state clears only for the viewer, and a fallen keep clears for everyone.
+- Sound is synthesized with the Web Audio API, so it is original and needs no licences. It starts muted until the first click.
+- Function before polish: if time runs short, cut visual effects, never game function.
