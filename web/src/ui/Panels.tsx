@@ -311,7 +311,7 @@ export function KingPanel({ keep, signer, onDone, onFocusGate, onGarrison }: { k
               <p className="muted">
                 Move up to {REINFORCE_MAX_SHIFT} soldiers in total. Which gates changed stays encrypted. Moved: <strong className={shift > REINFORCE_MAX_SHIFT ? "bad" : ""}>{shift}</strong>
               </p>
-              <Allocator value={draft ?? garrison} onChange={setDraft} onFocusGate={onFocusGate} disabled={busy} reference={garrison} />
+              <Allocator value={draft ?? garrison} onChange={setDraft} onFocusGate={onFocusGate} disabled={busy} reference={garrison} commandTip={false} />
               <button className="btn primary" onClick={reinforce} disabled={busy || !draft || total(draft) !== 100 || shift === 0}>
                 {busy ? "Sealing new orders…" : "Seal new orders"}
               </button>

@@ -247,6 +247,29 @@ button { font: inherit; }
 .meter-label { font-size: 0.8rem; color: var(--muted); margin-left: 6px; }
 .meter-label strong { color: var(--parchment); font-family: var(--display); font-size: 1rem; }
 
+.cipher-seal { position: absolute; z-index: 4; left: 50%; top: 16%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; animation: banner-in 0.3s ease-out, seal-out 0.6s ease-in 3.2s forwards; }
+@media (min-width: 901px) { .cipher-seal { left: calc((100% - 520px) / 2); } }
+.cipher-row { display: flex; gap: 8px; }
+.cipher-cell { display: flex; flex-direction: column; align-items: center; min-width: 92px; padding: 8px 10px; border-radius: 10px; background: rgba(15, 19, 24, 0.82); border: 1px solid var(--edge); transition: border-color 0.2s, box-shadow 0.2s; }
+.cipher-cell.scrambling { border-color: var(--cipher); }
+.cipher-cell.sealed { border-color: var(--cipher); box-shadow: 0 0 18px rgba(143, 163, 184, 0.35); }
+.cipher-gate { font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.cipher-val { font-size: 0.86rem; color: var(--parchment); }
+.cipher-cell.sealed .cipher-val, .cipher-cell.scrambling .cipher-val { color: var(--cipher); }
+.cipher-stamp { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cipher); padding: 4px 12px; border: 1px solid #3b4a5a; border-radius: 999px; background: rgba(15, 19, 24, 0.82); opacity: 0; transform: scale(1.3); transition: opacity 0.3s, transform 0.3s; }
+.cipher-stamp.on { opacity: 1; transform: scale(1); }
+@keyframes seal-out { to { opacity: 0; transform: translate(-50%, -10px); } }
+@media (max-width: 600px) { .cipher-cell { min-width: 0; padding: 6px; } .cipher-val { font-size: 0.7rem; } }
+.poster .stage { position: fixed; }
+.poster-title { position: fixed; z-index: 5; left: 6%; bottom: 12%; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8); }
+.poster-title .wordmark { font-size: 5.2rem; letter-spacing: 0.24em; line-height: 1; }
+.poster-tag { font-size: 2rem; font-style: italic; color: var(--parchment); margin-top: 10px; }
+.poster-meta { margin-top: 14px; font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cipher); }
+.command-tip { font-size: 0.8rem; color: var(--muted); margin: -4px 0 10px; }
+.command-tip strong { color: var(--lantern); font-weight: 600; }
+.sound-btn { background: var(--slate); }
+.sound-btn.on { border-color: var(--lantern-dim); color: var(--parchment); }
+
 /* ------------------------------------------------ responsive */
 @media (max-width: 900px) {
   .stage { position: relative; height: 46vh; min-height: 280px; }

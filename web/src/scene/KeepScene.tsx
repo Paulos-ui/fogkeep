@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GATES } from "../config";
@@ -28,6 +28,9 @@ export type SceneProps = {
   /** Per-gate result when known (Chronicle replay). */
   gateFalls?: boolean[] | null;
   reducedMotion: boolean;
+  /** Click a gate to send 5 soldiers there (+5), right-click to pull 5 back (-5). */
+  onGateCommand?: (gate: number, delta: number) => void;
+  onGateHover?: (gate: number | null) => void;
 };
 
 const C = {
@@ -352,22 +355,69 @@ function Walls({ m }: { m: Mats }) {
   );
 }
 
-function Gate({ i, m, focus, fell, reducedMotion }: { i: number; m: Mats; focus: boolean; fell: boolean | null; reducedMotion: boolean }) {
+function Gate({
+  i,
+  m,
+  focus,
+  fell,
+  reducedMotion,
+  onCommand,
+  onHover,
+}: {
+  i: number;
+  m: Mats;
+  focus: boolean;
+  fell: boolean | null;
+  reducedMotion: boolean;
+  onCommand?: (gate: number, delta: number) => void;
+  onHover?: (gate: number | null) => void;
+}) {
   const a = gateAngle(i);
   const p = polar(GATE_R, a);
   const banner = useRef<THREE.MeshStandardMaterial>(null);
   const ring = useRef<THREE.MeshBasicMaterial>(null);
+  const [hot, setHot] = useState(false);
+  const lit = focus || hot;
   useFrame(({ clock }, dt) => {
-    const target = fell === true ? 3 : focus ? 1.8 : 0.25;
+    const target = fell === true ? 3 : lit ? 1.8 : 0.25;
     if (banner.current) banner.current.emissiveIntensity += (target - banner.current.emissiveIntensity) * Math.min(1, dt * 3);
     if (ring.current) {
-      const want = focus ? 0.55 + Math.sin(clock.elapsedTime * 3) * 0.15 : fell ? 0.5 : 0;
+      const want = lit ? 0.55 + Math.sin(clock.elapsedTime * 3) * 0.15 : fell ? 0.5 : 0;
       ring.current.opacity += (want - ring.current.opacity) * Math.min(1, dt * 4);
     }
   });
   const color = fell === true ? C.ember : C.lantern;
   return (
     <group position={[p.x, 0, p.z]} rotation={[0, -a + Math.PI / 2, 0]}>
+      {/* Invisible command target covering the gatehouse and its approach. */}
+      {onCommand && (
+        <mesh
+          position={[0, 1.6, 1.4]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCommand(i, 5);
+          }}
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            e.nativeEvent.preventDefault();
+            onCommand(i, -5);
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = "pointer";
+            setHot(true);
+            onHover?.(i);
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = "";
+            setHot(false);
+            onHover?.(null);
+          }}
+        >
+          <boxGeometry args={[3.2, 3.6, 3.4]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
       {[-1, 1].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <mesh castShadow receiveShadow position={[0, 1.65, 0]} material={m.stone}>
@@ -652,7 +702,16 @@ function Scene(props: SceneProps) {
       <Keep m={m} reducedMotion={props.reducedMotion} />
       <Walls m={m} />
       {Array.from({ length: GATES }, (_, i) => (
-        <Gate key={i} i={i} m={m} focus={props.focusGate === i} fell={props.gateFalls ? props.gateFalls[i] : fellOverall ? true : null} reducedMotion={props.reducedMotion} />
+        <Gate
+          key={i}
+          i={i}
+          m={m}
+          focus={props.focusGate === i}
+          fell={props.gateFalls ? props.gateFalls[i] : fellOverall ? true : null}
+          reducedMotion={props.reducedMotion}
+          onCommand={props.onGateCommand}
+          onHover={props.onGateHover}
+        />
       ))}
       <Army allocation={props.allocation} phase={props.phase} gateFalls={props.gateFalls} reducedMotion={props.reducedMotion} />
       <CipherFog fog={props.fog} reducedMotion={props.reducedMotion} />

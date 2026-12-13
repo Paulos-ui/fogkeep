@@ -16,7 +16,7 @@ Why: the King's garrison stays encrypted across many sieges, each fight leaks on
 
 ## 2026-12-09: Day 1 contract results
 - `contracts/contracts/Fogkeep.sol` compiles with the template toolchain on Node v26. Hardhat works, so no Node downgrade is needed.
-- 15/15 mock-mode tests pass (`npx hardhat test`): genesis fallback, ACL privacy, deterministic breach/hold, silent invalid split, pending lock, double-resolve, forged cleartext, ally sharing, chronicle unseal with client-side recomputation of every gate, reinforce shift limit, and HCU budget.
+- 15/15 mock-mode tests pass (38 after the 2026-12-13 edge-case suite) (`npx hardhat test`): genesis fallback, ACL privacy, deterministic breach/hold, silent invalid split, pending lock, double-resolve, forged cleartext, ally sharing, chronicle unseal with client-side recomputation of every gate, reinforce shift limit, and HCU budget.
 - Measured HCU: `laySiege` 2.38M total / 0.72M depth; `reinforce` 2.88M / 0.75M. Limits are 20M / 5M, so fog stays on both sides with plenty of headroom.
 - Design details fixed in code:
   - Sums are checked in `euint16`, so five values of up to 255 can't wrap around to 100.

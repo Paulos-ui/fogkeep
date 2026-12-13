@@ -18,6 +18,42 @@ The King hides 100 soldiers across five gates. Challengers send their own hidden
 
 The hidden information *is* the game. Attackers do deduction from leaks: one public bit per siege, plus their private gate counts and any intel allies share. The King fights back by secretly reinforcing, which makes old intel stale.
 
+## Architecture
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Attacker (browser)
+    participant SDK as Zama relayer SDK (WASM)
+    participant K as Fogkeep.sol (Sepolia)
+    participant CP as FHE coprocessor
+    participant KMS as Zama KMS / relayer
+    actor W as Anyone
+
+    A->>SDK: split [a1..a5] (plaintext, never leaves the browser)
+    SDK-->>A: 5 encrypted handles + input proof
+    A->>K: laySiege(handles, proof)
+    K->>CP: sum==100? fog = randEuint8(4) ×10, gate i falls if a+fogA > d+fogD
+    CP-->>K: gatesWon (ACL: attacker) · breached (public)
+    A->>KMS: EIP-712 permit → userDecrypt(gatesWon)
+    KMS-->>A: private dispatch: "2 of 5 gates"
+    W->>KMS: publicDecrypt(breached)
+    KMS-->>W: cleartext + decryption proof
+    W->>K: resolveSiege(id, cleartext, proof) → FHE.checkSignatures
+    Note over K: breach ⇒ attacker's split becomes the new garrison
+    W->>K: unsealChronicle(fallen reign)
+    W->>KMS: publicDecrypt(all attacks, garrisons, fog)
+    Note over W: browser re-derives every gate and checks the contract's result
+```
+
+| Layer | Tech |
+|---|---|
+| Contract | Solidity 0.8.27, `@fhevm/solidity` 0.11 (`euint8`, `euint16`, `ebool`, `randEuint8`, ACL, `makePubliclyDecryptable`, `checkSignatures`) |
+| Tests | Hardhat + `@fhevm/hardhat-plugin` mock coprocessor (HCU measured against real per-tx limits) |
+| Client | Vite + React 19 + TypeScript strict, ethers v6, `@zama-fhe/relayer-sdk` 0.4 (browser WASM) |
+| Scene | three.js via React Three Fiber, procedural geometry and textures, no external assets |
+| Audio | Web Audio API, fully synthesized |
+
 ## Rules
 
 1. The keep has 5 gates. The King's garrison is `euint8[5]` and sums to 100.
@@ -62,7 +98,7 @@ Requirements: Node 20+, a browser wallet (MetaMask) on Sepolia with a little tes
 # contracts
 cd contracts
 npm ci
-npx hardhat test                 # 15 tests in FHEVM mock mode
+npx hardhat test                 # 38 tests in FHEVM mock mode
 cp .env.example .env             # MNEMONIC (test wallet) + INFURA_API_KEY
 npx hardhat deploy --network sepolia
 npx hardhat run --network sepolia scripts/smoke.ts   # live end-to-end siege

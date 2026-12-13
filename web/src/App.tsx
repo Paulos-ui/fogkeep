@@ -13,8 +13,10 @@ import type { PracticeAttempt } from "./game/practice";
 import Campaign from "./ui/Campaign";
 import { Crest, Player, displayName, identity } from "./ui/Heraldry";
 import Briefing, { needsBriefing } from "./ui/Briefing";
+import CipherSeal from "./ui/CipherSeal";
 
 const KeepScene = lazy(() => import("./scene/KeepScene"));
+const POSTER = typeof location !== "undefined" && new URLSearchParams(location.search).has("poster");
 
 type Tab = "siege" | "campaign" | "dispatches" | "chronicle" | "how";
 
@@ -46,6 +48,7 @@ export default function App() {
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [briefing, setBriefing] = useState(needsBriefing);
   const [marchBanner, setMarchBanner] = useState<string | null>(null);
+  const [sealKey, setSealKey] = useState(0);
   const reducedMotion = useReducedMotion();
   const has3d = useMemo(webglAvailable, []);
 
@@ -73,8 +76,18 @@ export default function App() {
 
   useEffect(() => {
     const off = sound.onChange(setSoundOn);
+    // Browsers allow audio only after a gesture: start on the first click or key press.
+    const start = (e: Event) => {
+      // A first click on the sound button itself is handled by that button's toggle.
+      if ((e.target as Element | null)?.closest?.(".sound-btn")) return;
+      sound.autoStart();
+    };
+    window.addEventListener("pointerdown", start, { once: true });
+    window.addEventListener("keydown", start, { once: true });
     return () => {
       off();
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
     };
   }, []);
 
@@ -137,6 +150,7 @@ export default function App() {
   const runPractice = (compute: () => PracticeAttempt) =>
     new Promise<PracticeAttempt>((resolve) => {
       setReplay(null);
+      setSealKey((k) => k + 1);
       setMarchBanner("The army marches into the fog…");
       setPhase("marching");
       sound.play("seal");
@@ -186,12 +200,58 @@ export default function App() {
     }
   };
 
+  /** Command troops on the battlefield: +5 from reserve (or from your biggest group), -5 back to reserve. */
+  const canCommand = !run && phase !== "marching" && !replay && ((tab === "siege" && !!reign && !isKing) || tab === "campaign");
+  const gateCommand = (g: number, delta: number) => {
+    if (!canCommand) return;
+    setSplit((cur) => {
+      const v = [...cur];
+      if (delta > 0) {
+        const reserve = 100 - total(v);
+        if (reserve > 0) v[g] += Math.min(delta, reserve);
+        else {
+          let from = -1;
+          v.forEach((n, i) => {
+            if (i !== g && n > 0 && (from < 0 || n > v[from])) from = i;
+          });
+          if (from < 0) return cur;
+          const move = Math.min(delta, v[from]);
+          v[from] -= move;
+          v[g] += move;
+        }
+      } else v[g] = Math.max(0, v[g] + delta);
+      sound.play("tick");
+      return v;
+    });
+    setFocusGate(null);
+  };
+
   // Scene inputs: what the viewer is entitled to see.
   const sceneAllocation = replay ? replay.attack : kingView && tab === "siege" && isKing ? kingView : split;
   const sceneFog = replay ? Array(GATES).fill(0) : Array(GATES).fill(phase === "fell" ? 0.2 : 1);
   const scenePhase: ScenePhase = replay ? (replay.gateFalls.some(Boolean) ? "fell" : "held") : phase;
 
   const splitOk = total(split) === 100;
+
+  // `?poster` renders only the scene and title, used to capture the social preview image.
+  if (POSTER)
+    return (
+      <div className="app poster">
+        <div className="stage">
+          {has3d && (
+            <Suspense fallback={null}>
+              <KeepScene allocation={[20, 20, 20, 20, 20]} phase="marching" fog={Array(GATES).fill(1)} focusGate={null} reducedMotion={false} />
+            </Suspense>
+          )}
+          <div className="vignette" />
+        </div>
+        <div className="poster-title">
+          <div className="display wordmark">FOGKEEP</div>
+          <div className="poster-tag display">A siege fought entirely in ciphertext</div>
+          <div className="poster-meta">Zama FHE · live on Sepolia · the King's defence is never revealed</div>
+        </div>
+      </div>
+    );
 
   return (
     <div className="app">
@@ -201,12 +261,13 @@ export default function App() {
       <div className="stage">
         {has3d ? (
           <Suspense fallback={<div className="stage-fallback">Raising the keep…</div>}>
-            <KeepScene allocation={sceneAllocation} phase={scenePhase} fog={sceneFog} focusGate={focusGate} gateFalls={replay ? replay.gateFalls.map((f) => f && replay.valid) : null} reducedMotion={reducedMotion} />
+            <KeepScene allocation={sceneAllocation} phase={scenePhase} fog={sceneFog} focusGate={focusGate} gateFalls={replay ? replay.gateFalls.map((f) => f && replay.valid) : null} reducedMotion={reducedMotion} onGateCommand={canCommand ? gateCommand : undefined} />
           </Suspense>
         ) : (
           <FlatKeep allocation={sceneAllocation} />
         )}
         <div className="vignette" />
+        {phase === "marching" && <CipherSeal key={sealKey} values={split} reducedMotion={reducedMotion} />}
         {marchBanner && (
           <div className={`march-banner ${phase}`} role="status" aria-live="polite">
             <span className="display">{marchBanner}</span>
@@ -223,8 +284,8 @@ export default function App() {
           <span className="net" title="Ethereum Sepolia testnet">
             Sepolia
           </span>
-          <button className="btn ghost small" aria-pressed={soundOn} onClick={() => sound.setEnabled(!soundOn)}>
-            {soundOn ? "Sound on" : "Sound off"}
+          <button className={`btn small sound-btn ${soundOn ? "on" : ""}`} aria-pressed={soundOn} onClick={() => sound.setEnabled(!soundOn)} title={soundOn ? "Mute" : "Unmute"}>
+            <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span> {soundOn ? "Sound on" : "Muted"}
           </button>
           {wallet ? (
             <span className="addr" title={wallet.address}>

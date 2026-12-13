@@ -8,6 +8,8 @@ type Props = {
   disabled?: boolean;
   /** Optional reference split, e.g. the King's current garrison when reinforcing. */
   reference?: number[] | null;
+  /** Show the battlefield-command tip (off where gate clicks are disabled). */
+  commandTip?: boolean;
 };
 
 export const total = (v: number[]) => v.reduce((a, b) => a + b, 0);
@@ -27,7 +29,7 @@ const PRESETS: { name: string; make: () => number[] }[] = [
 ];
 
 /** Splits exactly 100 soldiers across 5 gates. Every change keeps the total visible. */
-export default function Allocator({ value, onChange, onFocusGate, disabled, reference }: Props) {
+export default function Allocator({ value, onChange, onFocusGate, disabled, reference, commandTip = true }: Props) {
   const left = ARMY - total(value);
 
   const set = (i: number, next: number) => {
@@ -52,6 +54,11 @@ export default function Allocator({ value, onChange, onFocusGate, disabled, refe
           ))}
         </div>
       </div>
+      {commandTip && (
+        <p className="command-tip">
+          <span aria-hidden>⚔</span> Command on the battlefield: <strong>click a gate</strong> to send 5 soldiers, <strong>right-click</strong> to pull 5 back.
+        </p>
+      )}
       <div className="gates">
         {value.map((n, i) => (
           <div

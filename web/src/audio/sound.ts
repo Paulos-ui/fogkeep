@@ -1,7 +1,8 @@
 /**
  * Procedural soundscape (Web Audio, no samples): wind, war drums, the glassy "seal",
  * the wax-crack of a dispatch, and the great horn when a keep falls.
- * Starts muted; the AudioContext is only created after a user gesture.
+ * Starts on the player's first click (browsers require a gesture) unless they muted it
+ * before; the choice is remembered.
  */
 type Cue = "seal" | "drums" | "crack" | "horn" | "held" | "tick";
 
@@ -12,22 +13,119 @@ class Soundscape {
   private noise: AudioBuffer | null = null;
   enabled = false;
   private listeners = new Set<(on: boolean) => void>();
+  private musicTimer: number | null = null;
+  private static PREF = "fogkeep:sound";
 
   onChange(f: (on: boolean) => void) {
     this.listeners.add(f);
     return () => this.listeners.delete(f);
   }
 
-  async setEnabled(on: boolean) {
+  /** Called on the first user gesture: browsers only allow audio after one. */
+  autoStart() {
+    if (this.enabled) return;
+    let pref: string | null = null;
+    try {
+      pref = localStorage.getItem(Soundscape.PREF);
+    } catch {
+      /* private mode */
+    }
+    if (pref !== "off") void this.setEnabled(true, false);
+  }
+
+  async setEnabled(on: boolean, remember = true) {
     this.enabled = on;
+    if (remember) {
+      try {
+        localStorage.setItem(Soundscape.PREF, on ? "on" : "off");
+      } catch {
+        /* private mode */
+      }
+    }
     if (on) {
       this.ensure();
       await this.ctx!.resume();
       this.fade(this.master!.gain, 0.8, 0.6);
+      this.startMusic();
     } else if (this.master) {
       this.fade(this.master.gain, 0, 0.4);
+      this.stopMusic();
     }
     this.listeners.forEach((f) => f(on));
+  }
+
+  /**
+   * War-camp music bed: a low D drone and slow plucked notes from D dorian, quiet enough
+   * to sit under drums, horns and a speaking voice.
+   */
+  private musicGain: GainNode | null = null;
+  private startMusic() {
+    if (!this.ctx || !this.master || this.musicTimer !== null) return;
+    const ctx = this.ctx;
+    if (!this.musicGain) {
+      this.musicGain = ctx.createGain();
+      this.musicGain.gain.value = 0.11;
+      this.musicGain.connect(this.master);
+      for (const [f, g] of [
+        [73.42, 0.35],
+        [110, 0.18],
+        [146.83, 0.06],
+      ] as const) {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.value = f;
+        const og = ctx.createGain();
+        og.gain.value = g;
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.05 + f / 4000;
+        const lg = ctx.createGain();
+        lg.gain.value = g * 0.4;
+        lfo.connect(lg).connect(og.gain);
+        o.connect(og).connect(this.musicGain);
+        o.start();
+        lfo.start();
+      }
+    }
+    const scale = [293.66, 329.63, 349.23, 392, 440, 493.88, 523.25, 587.33];
+    let step = 0;
+    const pluck = () => {
+      if (!this.ctx || !this.musicGain) return;
+      const t = this.ctx.currentTime + 0.02;
+      const f = scale[Math.floor(Math.random() * scale.length)] / (Math.random() < 0.5 ? 2 : 1);
+      const o = this.ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = f;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1400;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.32, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      o.connect(lp).connect(g).connect(this.musicGain);
+      o.start(t);
+      o.stop(t + 2.5);
+      // A soft frame-drum heartbeat every fourth note.
+      if (step++ % 4 === 0) {
+        const d = this.ctx.createOscillator();
+        d.frequency.setValueAtTime(90, t);
+        d.frequency.exponentialRampToValueAtTime(45, t + 0.3);
+        const dg = this.ctx.createGain();
+        dg.gain.setValueAtTime(0.0001, t);
+        dg.gain.exponentialRampToValueAtTime(0.5, t + 0.005);
+        dg.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        d.connect(dg).connect(this.musicGain);
+        d.start(t);
+        d.stop(t + 0.45);
+      }
+    };
+    pluck();
+    this.musicTimer = window.setInterval(pluck, 1700);
+  }
+
+  private stopMusic() {
+    if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
+    this.musicTimer = null;
   }
 
   private ensure() {
