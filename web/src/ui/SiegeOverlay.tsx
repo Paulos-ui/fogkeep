@@ -7,8 +7,6 @@ export type SiegeRun = {
   outcome?: { gatesWon: number; breached: boolean; siegeId: number; txHash: string };
   error?: string;
   startedAt: number;
-  /** Local simulation, no chain involved. */
-  practice?: boolean;
 };
 
 /** Honest progress for the ~60 s an encrypted siege takes on Sepolia. */
@@ -22,14 +20,7 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="siege-title">
       <div className="overlay-card">
-        {run.practice && !run.outcome ? (
-          <>
-            <h2 id="siege-title" className="display">
-              The army marches into the fog…
-            </h2>
-            <p className="muted">Campaign fights are simulated in your browser with the contract's exact rules. On Sepolia the same fight runs inside FHE ciphertext.</p>
-          </>
-        ) : !run.outcome ? (
+        {!run.outcome ? (
           <>
             <h2 id="siege-title" className="display">
               {run.error ? "The march faltered" : "The army marches into the fog"}
@@ -72,7 +63,7 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
           </>
         ) : (
           <div className={`verdict ${run.outcome.breached ? "fell" : "held"}`}>
-            <div className="verdict-kicker">{run.practice ? "Campaign siege · simulated off-chain" : `Siege #${run.outcome.siegeId}`}</div>
+            <div className="verdict-kicker">Siege #{run.outcome.siegeId}</div>
             <h2 id="siege-title" className="display verdict-title">
               {run.outcome.breached ? "The keep has fallen." : "The keep holds."}
             </h2>
@@ -83,16 +74,12 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
               Your private dispatch: <strong>{run.outcome.gatesWon} of 5 gates</strong> fell to you.
             </p>
             <p className="muted">
-              {run.practice
-                ? run.outcome.breached
-                  ? "The walls are yours. Close this to see the garrison revealed."
-                  : "Read the dispatch, shift your soldiers, and march again."
-                : run.outcome.breached
-                  ? "Your army now garrisons the walls. Your split is the new secret defence."
-                  : "The world saw only “held”. Your gate count is yours alone. Share it with an ally, or keep it."}
+              {run.outcome.breached
+                ? "Your army now garrisons the walls. Your split is the new secret defence."
+                : "The world saw only “held”. Your gate count is yours alone. Share it with an ally, or keep it."}
             </p>
             <button ref={closeRef} className="btn primary" onClick={onClose}>
-              {run.practice ? "Back to the war table" : run.outcome.breached ? "Take the throne" : "Return to the war table"}
+              {run.outcome.breached ? "Take the throne" : "Return to the war table"}
             </button>
           </div>
         )}

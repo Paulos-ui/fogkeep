@@ -230,6 +230,23 @@ button { font: inherit; }
 .reveal th, .reveal td { padding: 5px 6px; border-bottom: 1px solid var(--stone-2); text-align: left; }
 .notes tr.scouted td { border-bottom: 2px dashed var(--lantern-dim); }
 
+.march-banner { position: absolute; z-index: 4; left: 50%; bottom: 7%; transform: translateX(-50%); padding: 12px 26px; border-radius: 999px; background: rgba(15, 19, 24, 0.82); border: 1px solid var(--lantern-dim); color: var(--parchment); font-size: 1.25rem; white-space: nowrap; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); animation: banner-in 0.35s ease-out; }
+.march-banner.fell { border-color: var(--ember); color: #ffd2bf; box-shadow: 0 0 40px rgba(208, 96, 59, 0.35); }
+.march-banner.held { border-color: #3b4a5a; color: var(--cipher); }
+@keyframes banner-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (min-width: 901px) { .march-banner { left: calc((100% - 520px) / 2); } }
+.objective { font-size: 0.9rem; background: var(--slate); border: 1px solid var(--edge); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; }
+.objective-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--lantern); margin-right: 6px; }
+.objective strong { color: var(--parchment); }
+.last-siege { border: 1px solid var(--lantern-dim); background: rgba(231, 165, 75, 0.07); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; animation: banner-in 0.35s ease-out; }
+.last-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hint { margin: 6px 0 0; color: var(--parchment); }
+.meter { display: inline-flex; align-items: center; gap: 4px; }
+.meter-slot { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--edge); color: var(--stone-2); font-size: 0.8rem; }
+.meter-slot.on { border-color: var(--ember); background: rgba(208, 96, 59, 0.2); color: #ffb79c; }
+.meter-label { font-size: 0.8rem; color: var(--muted); margin-left: 6px; }
+.meter-label strong { color: var(--parchment); font-family: var(--display); font-size: 1rem; }
+
 /* ------------------------------------------------ responsive */
 @media (max-width: 900px) {
   .stage { position: relative; height: 46vh; min-height: 280px; }

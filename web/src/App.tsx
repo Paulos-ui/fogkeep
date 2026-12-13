@@ -45,6 +45,7 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [briefing, setBriefing] = useState(needsBriefing);
+  const [marchBanner, setMarchBanner] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
   const has3d = useMemo(webglAvailable, []);
 
@@ -129,11 +130,14 @@ export default function App() {
     }
   };
 
-  /** Campaign fights: same march, overlay and verdict as a real siege, simulated locally. */
+  /**
+   * Campaign fights: the same march and verdict as a real siege, simulated locally.
+   * No blocking dialog, so the player watches the army march; the result lands in the panel.
+   */
   const runPractice = (compute: () => PracticeAttempt) =>
     new Promise<PracticeAttempt>((resolve) => {
       setReplay(null);
-      setRun({ steps: {}, startedAt: Date.now(), practice: true });
+      setMarchBanner("The army marches into the fog…");
       setPhase("marching");
       sound.play("seal");
       sound.play("drums");
@@ -142,9 +146,13 @@ export default function App() {
         sound.play("crack");
         setTimeout(() => sound.play(attempt.breached ? "horn" : "held"), 400);
         setPhase(attempt.breached ? "fell" : "held");
-        setRun((r) => (r ? { ...r, outcome: { siegeId: -1, gatesWon: attempt.gatesWon, breached: attempt.breached, txHash: "" } } : r));
+        setMarchBanner(attempt.breached ? "The gates break. The keep has fallen!" : `The walls hold. ${attempt.gatesWon} of 5 gates gave way.`);
         resolve(attempt);
-      }, reducedMotion ? 600 : 3800);
+        setTimeout(() => {
+          setMarchBanner(null);
+          if (!attempt.breached) setPhase("idle");
+        }, 2600);
+      }, reducedMotion ? 600 : 4200);
     });
 
   const resolvePending = async () => {
@@ -190,7 +198,7 @@ export default function App() {
       <a className="skip" href="#war-table">
         Skip to the war table
       </a>
-      <div className="stage" aria-hidden={!!run}>
+      <div className="stage">
         {has3d ? (
           <Suspense fallback={<div className="stage-fallback">Raising the keep…</div>}>
             <KeepScene allocation={sceneAllocation} phase={scenePhase} fog={sceneFog} focusGate={focusGate} gateFalls={replay ? replay.gateFalls.map((f) => f && replay.valid) : null} reducedMotion={reducedMotion} />
@@ -199,6 +207,11 @@ export default function App() {
           <FlatKeep allocation={sceneAllocation} />
         )}
         <div className="vignette" />
+        {marchBanner && (
+          <div className={`march-banner ${phase}`} role="status" aria-live="polite">
+            <span className="display">{marchBanner}</span>
+          </div>
+        )}
       </div>
 
       <header className="topbar">
@@ -358,7 +371,7 @@ export default function App() {
               setSplit={setSplit}
               onFocusGate={setFocusGate}
               runPractice={runPractice}
-              busy={!!run}
+              busy={!!run || phase === "marching"}
               onGoReal={() => {
                 setTab("siege");
                 setPhase("idle");

@@ -26,6 +26,37 @@ type Run = {
   stars: number;
 };
 
+/** Turns the last two dispatches into a nudge, using only what a real attacker would know. */
+function hintFor(history: PracticeAttempt[]): string {
+  const last = history[history.length - 1];
+  const prev = history[history.length - 2];
+  const short = GATES_TO_BREACH - last.gatesWon;
+  if (prev) {
+    const d = last.gatesWon - prev.gatesWon;
+    if (d > 0) return `+${d} gate${d > 1 ? "s" : ""} since your last siege. That shift worked, so push the same way.${short > 0 ? ` ${short} more to go.` : ""}`;
+    if (d < 0) return `${d} gate${d < -1 ? "s" : ""}: you pulled soldiers off a gate that was breaking. Move some back.`;
+    return "No change. Make a bolder move: shift 10 or more soldiers from one gate to another.";
+  }
+  if (last.gatesWon === 0) return "Every gate held. Spread thin, you win nothing. Stack soldiers on fewer gates.";
+  if (last.gatesWon === 1) return "One gate gave way. Find two more: keep that pressure and test the others.";
+  return "Two gates gave way. You're one short! Keep what worked and pull soldiers from the gates that held.";
+}
+
+function GateMeter({ won }: { won: number }) {
+  return (
+    <div className="meter" aria-label={`${Math.min(won, GATES_TO_BREACH)} of ${GATES_TO_BREACH} gates needed`}>
+      {Array.from({ length: GATES_TO_BREACH }, (_, i) => (
+        <span key={i} className={`meter-slot ${i < won ? "on" : ""}`} aria-hidden>
+          ⛫
+        </span>
+      ))}
+      <span className="meter-label">
+        <strong>{Math.min(won, GATES_TO_BREACH)}</strong> / {GATES_TO_BREACH} gates needed
+      </span>
+    </div>
+  );
+}
+
 const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
   <span className="stars" aria-label={`${n} of ${of} stars`}>
     {Array.from({ length: of }, (_, i) => (
@@ -166,6 +197,18 @@ export default function Campaign({ split, setSplit, onFocusGate, runPractice, bu
 
       {run.status === "playing" ? (
         <>
+          <div className="objective">
+            <span className="objective-label">Objective</span> Break <strong>3 of 5 gates</strong> in a single siege. Your dispatch tells you how many fell, never which.
+          </div>
+          {last && !busy && (
+            <div className="last-siege" role="status">
+              <div className="last-head">
+                <span className="mission-kicker">Siege {used} dispatch</span>
+                <GateMeter won={last.gatesWon} />
+              </div>
+              <p className="hint">{hintFor(run.history)}</p>
+            </div>
+          )}
           {run.scoutReports.length > 0 && run.scoutReports[run.scoutReports.length - 1] === used && (
             <p className="scout" role="status">
               Scouts report torches moving on the walls. {m.lord} has secretly reinforced. Your old intel may be stale.
@@ -176,7 +219,7 @@ export default function Campaign({ split, setSplit, onFocusGate, runPractice, bu
           </div>
           <Allocator value={split} onChange={setSplit} onFocusGate={onFocusGate} disabled={busy} />
           <button className="btn primary big wide" disabled={busy || total(split) !== 100} onClick={march}>
-            March on {m.lord.split(" ")[1]}'s keep
+            {busy ? "Marching…" : `March on ${m.lord.split(" ")[1]}'s keep (${left} left)`}
           </button>
         </>
       ) : (

@@ -524,16 +524,30 @@ function Army({ allocation, phase, gateFalls, reducedMotion }: Pick<SceneProps, 
   const MAX = 100;
   const mesh = useRef<THREE.InstancedMesh>(null);
   const progress = useRef(0);
+  // Time-based tween: from where the army stands to where the phase sends it.
+  const tween = useRef({ from: 0, to: 0, start: 0, dur: 1 });
+  const lastPhase = useRef<ScenePhase | null>(null);
   const geo = useMemo(soldierGeometry, []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock }) => {
     const m = mesh.current;
     if (!m) return;
-    const target = phase === "marching" ? 1 : phase === "fell" ? 1.25 : phase === "held" ? 0.15 : 0;
-    const speed = phase === "marching" ? 0.035 : 0.4;
-    progress.current = reducedMotion ? target : progress.current + (target - progress.current) * Math.min(1, dt * speed * 4);
+    const now = clock.elapsedTime;
+    if (lastPhase.current !== phase) {
+      lastPhase.current = phase;
+      // March: ~3 s from muster to the gates. Fell: storm inside. Held: fall back.
+      const to = phase === "marching" ? 1 : phase === "fell" ? 1.3 : phase === "held" ? 0.2 : 0;
+      const dur = phase === "marching" ? 3 : phase === "fell" ? 1.6 : phase === "held" ? 1.8 : 1.2;
+      tween.current = { from: progress.current, to, start: now, dur };
+    }
+    const tw = tween.current;
+    const kt = reducedMotion ? 1 : Math.min(1, (now - tw.start) / tw.dur);
+    const ease = kt < 0.5 ? 2 * kt * kt : 1 - Math.pow(-2 * kt + 2, 2) / 2;
+    progress.current = tw.from + (tw.to - tw.from) * ease;
+    // Once at the walls the assault surges back and forth until the verdict lands.
+    const assault = phase === "marching" && kt >= 1 && !reducedMotion ? Math.sin(now * 3) * 0.04 : 0;
 
     let n = 0;
     for (let g = 0; g < GATES && n < MAX; g++) {
@@ -544,7 +558,7 @@ function Army({ allocation, phase, gateFalls, reducedMotion }: Pick<SceneProps, 
       for (let k = 0; k < count; k++, n++) {
         const row = Math.floor(k / 5);
         const col = (k % 5) - 2;
-        let pr = progress.current;
+        let pr = progress.current + assault * (1 + (k % 3) * 0.3);
         if (phase === "fell" && won === false) pr = Math.min(pr, 0.9);
         const front = THREE.MathUtils.lerp(MUSTER_R, GATE_R + 1.3, Math.min(pr, 1)) - (pr > 1 ? (pr - 1) * 16 : 0);
         const radial = Math.max(front + row * 0.38, 1.6);
@@ -552,11 +566,13 @@ function Army({ allocation, phase, gateFalls, reducedMotion }: Pick<SceneProps, 
         const jitter = ((k * 37) % 7) / 40;
         const pos = base.addScaledVector(tangent, col * 0.32 + jitter);
         const ground = radial > 10.8 ? -2.4 + Math.max(0, 12.5 - radial) * 0.05 : 0;
-        const marching = !reducedMotion && (phase === "marching" || phase === "fell");
-        const bob = marching ? Math.abs(Math.sin(clock.elapsedTime * 7 + k * 0.7)) * 0.05 : 0;
+        const marching = !reducedMotion && phase !== "idle";
+        const bob = marching ? Math.abs(Math.sin(now * 8 + k * 0.7)) * 0.07 : 0;
         dummy.position.set(pos.x, ground + bob, pos.z);
-        dummy.rotation.set(0, -a - Math.PI / 2, marching ? Math.sin(clock.elapsedTime * 7 + k) * 0.05 : 0);
-        dummy.scale.setScalar(1.15);
+        // Retreating soldiers turn their backs on the keep.
+        const facing = phase === "held" && tw.to < tw.from && kt < 1 ? Math.PI : 0;
+        dummy.rotation.set(0, -a - Math.PI / 2 + facing, marching ? Math.sin(now * 8 + k) * 0.06 : 0);
+        dummy.scale.setScalar(1.6);
         dummy.updateMatrix();
         m.setMatrixAt(n, dummy.matrix);
         color.copy(phase === "fell" && won !== false ? C.ember : g % 2 ? C.parchment : C.steel);
@@ -581,7 +597,7 @@ function Army({ allocation, phase, gateFalls, reducedMotion }: Pick<SceneProps, 
 
 /* ------------------------------------------------------------------ camera */
 
-function Rig({ reducedMotion, focusGate }: { reducedMotion: boolean; focusGate: number | null }) {
+function Rig({ reducedMotion, focusGate, phase }: { reducedMotion: boolean; focusGate: number | null; phase: ScenePhase }) {
   const { camera, size } = useThree();
   const angle = useRef(-Math.PI / 2 + 0.5);
   useEffect(() => {
@@ -599,9 +615,18 @@ function Rig({ reducedMotion, focusGate }: { reducedMotion: boolean; focusGate: 
     const diff = Math.atan2(Math.sin(target - cur), Math.cos(target - cur));
     const a = reducedMotion ? target : cur + diff * Math.min(1, dt * (focusGate !== null ? 1.2 : 0.6));
     if (focusGate === null && !reducedMotion) angle.current = a;
-    const r = focusGate !== null ? 22 : 28;
-    camera.position.set(Math.cos(a) * r, focusGate !== null ? 9.5 : 12.5, Math.sin(a) * r);
-    camera.lookAt(0, 1.6, 0);
+    // Push in during battle so the march reads clearly; ease back out when calm.
+    const battle = phase !== "idle";
+    // Battle view: a touch closer and higher, so the whole approach from the muster
+    // fields to the gates stays in frame.
+    const wantR = focusGate !== null ? 22 : battle ? 25 : 28;
+    const wantY = focusGate !== null ? 9.5 : battle ? 15 : 12.5;
+    const curR = Math.hypot(camera.position.x, camera.position.z);
+    const s = reducedMotion ? 1 : Math.min(1, dt * 1.4);
+    const r = curR + (wantR - curR) * s;
+    const y = camera.position.y + (wantY - camera.position.y) * s;
+    camera.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    camera.lookAt(0, 1.4, 0);
   });
   return null;
 }
@@ -632,7 +657,7 @@ function Scene(props: SceneProps) {
       <Army allocation={props.allocation} phase={props.phase} gateFalls={props.gateFalls} reducedMotion={props.reducedMotion} />
       <CipherFog fog={props.fog} reducedMotion={props.reducedMotion} />
       <Embers phase={props.phase} reducedMotion={props.reducedMotion} />
-      <Rig reducedMotion={props.reducedMotion} focusGate={props.focusGate} />
+      <Rig reducedMotion={props.reducedMotion} focusGate={props.focusGate} phase={props.phase} />
     </>
   );
 }
