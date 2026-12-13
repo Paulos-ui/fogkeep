@@ -61,7 +61,9 @@ const config: HardhatUserConfig = {
         count: 10,
       },
       chainId: 11155111,
-      url: `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      // SEPOLIA_RPC_URL overrides Infura (useful on slow links); generous timeout for FHE txs.
+      url: process.env.SEPOLIA_RPC_URL?.trim() || `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      timeout: 180_000,
     },
   },
   paths: {

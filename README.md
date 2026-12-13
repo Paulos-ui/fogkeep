@@ -86,6 +86,15 @@ Optional web environment variables (`web/.env.example`): `VITE_FOGKEEP_ADDRESS`,
 
 Players without a wallet can run *practice* sieges. They are simulated locally with the same rules against a hidden random garrison, and the UI labels them as off-chain. Real sieges always go through FHEVM on Sepolia.
 
+## Demo activity on Sepolia
+
+To give judges a living keep and a fallen reign to verify, the developer ran `contracts/scripts/seed.ts` from their own test accounts:
+- a few sieges the keep repelled;
+- one breach, planned with the King's own garrison. As King, the deployer may decrypt their own garrison;
+- unsealing the fallen reign's Chronicle.
+
+Every fight still ran fully encrypted on-chain, and the Chronicle lets anyone re-check each gate. Real players' sieges are their own.
+
 ## Limitations
 
 - Testnet only (Sepolia). Not audited.

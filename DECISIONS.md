@@ -37,6 +37,14 @@ Why: the King's garrison stays encrypted across many sieges, each fight leaks on
   - publicDecrypt + resolveSiege with KMS proof: ~20 s, returned `breached=false`, repelled=1
 - The frontend must show honest progress for roughly 40 s of sealing plus 20 s of resolving. This becomes the march and fog animation.
 
+## 2026-12-14: Live keep seeded and Chronicle verified on Sepolia
+- Played real MetaMask sieges from `0xa826…05cc` (sieges #1 and #2), both repelled.
+- `scripts/seed.ts` (developer test accounts 2–5, 0.006 test ETH funded) ran 3 repelled sieges and one breach. The breach was planned from the King's own decrypted garrison `30,30,20,10,10`, using split `0,0,24,62,14`. Reign 0 fell after 6 repels, and Warden Thornhold (`0x6E72…99CD`) now reigns.
+- `unsealChronicle(0)` made 7/7 sieges public. On the live site with no wallet, *Replay & verify* decrypted every siege via relayer `publicDecrypt` and re-derived every gate: **7 verified, 0 mismatches**.
+- A resolve right after a siege can revert while the KMS proof lags, so `seed.ts` now retries. The app's `withRetry` already does.
+- Infura is slow on this connection. `SEPOLIA_RPC_URL` in `.env` overrides it, and the network timeout is now 180 s.
+- The demo seeding is disclosed in the README.
+
 ## 2026-12-13: Frontend
 - **Vite + React SPA instead of Next.js:** the relayer SDK is browser WASM, there are no server routes to justify SSR, and it means fewer dependencies on a flaky network. Uses ethers v6 BrowserProvider directly (no wagmi).
 - `@zama-fhe/relayer-sdk` 0.4.1 `/web` with `SepoliaConfig`. Verified in a real browser: `encryptSplit` returned 5 handles plus a 358-byte input proof from `relayer.testnet.zama.org/v2` (~43 s cold, including WASM and key download). The app now warms the SDK up on page load.
