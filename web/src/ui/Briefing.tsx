@@ -48,7 +48,7 @@ export default function Briefing({ onPractice, onClose }: { onPractice: () => vo
         </ol>
         <div className="brief-cta">
           <button ref={first} className="btn primary" onClick={done(onPractice)}>
-            Practice siege (no wallet)
+            Start the Campaign (no wallet)
           </button>
           <button className="btn" onClick={done(onClose)}>
             Take me to the real keep

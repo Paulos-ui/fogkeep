@@ -9,13 +9,14 @@ import SiegeOverlay, { type SiegeRun } from "./ui/SiegeOverlay";
 import { Chronicle, Dispatches, HowItWorks, KingPanel, WarNotes, ago, saveDispatch, short } from "./ui/Panels";
 import { webglAvailable, type ScenePhase } from "./scene/webgl";
 import { EXPLORER, GATES, GATE_NAMES } from "./config";
-import { practiceSiege, randomGarrison, type PracticeAttempt } from "./game/practice";
+import type { PracticeAttempt } from "./game/practice";
+import Campaign from "./ui/Campaign";
 import { Crest, Player, displayName, identity } from "./ui/Heraldry";
 import Briefing, { needsBriefing } from "./ui/Briefing";
 
 const KeepScene = lazy(() => import("./scene/KeepScene"));
 
-type Tab = "siege" | "dispatches" | "chronicle" | "how";
+type Tab = "siege" | "campaign" | "dispatches" | "chronicle" | "how";
 
 function useReducedMotion() {
   const [r, setR] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
@@ -43,7 +44,6 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
-  const [practice, setPractice] = useState<{ garrison: number[]; log: PracticeAttempt[]; revealed: boolean }>(() => ({ garrison: randomGarrison(), log: [], revealed: false }));
   const [briefing, setBriefing] = useState(needsBriefing);
   const reducedMotion = useReducedMotion();
   const has3d = useMemo(webglAvailable, []);
@@ -129,22 +129,23 @@ export default function App() {
     }
   };
 
-  const practiceMarch = () => {
-    setReplay(null);
-    setRun({ steps: {}, startedAt: Date.now(), practice: true });
-    setPhase("marching");
-    sound.play("seal");
-    sound.play("drums");
-    const delay = reducedMotion ? 600 : 4200;
-    setTimeout(() => {
-      const attempt = practiceSiege(practice.garrison, split);
-      setPractice((p) => ({ ...p, log: [attempt, ...p.log], revealed: p.revealed || attempt.breached }));
-      sound.play("crack");
-      setTimeout(() => sound.play(attempt.breached ? "horn" : "held"), 400);
-      setPhase(attempt.breached ? "fell" : "held");
-      setRun((r) => (r ? { ...r, outcome: { siegeId: -1, gatesWon: attempt.gatesWon, breached: attempt.breached, txHash: "" } } : r));
-    }, delay);
-  };
+  /** Campaign fights: same march, overlay and verdict as a real siege, simulated locally. */
+  const runPractice = (compute: () => PracticeAttempt) =>
+    new Promise<PracticeAttempt>((resolve) => {
+      setReplay(null);
+      setRun({ steps: {}, startedAt: Date.now(), practice: true });
+      setPhase("marching");
+      sound.play("seal");
+      sound.play("drums");
+      setTimeout(() => {
+        const attempt = compute();
+        sound.play("crack");
+        setTimeout(() => sound.play(attempt.breached ? "horn" : "held"), 400);
+        setPhase(attempt.breached ? "fell" : "held");
+        setRun((r) => (r ? { ...r, outcome: { siegeId: -1, gatesWon: attempt.gatesWon, breached: attempt.breached, txHash: "" } } : r));
+        resolve(attempt);
+      }, reducedMotion ? 600 : 3800);
+    });
 
   const resolvePending = async () => {
     if (!wallet) return connect();
@@ -279,6 +280,7 @@ export default function App() {
           {(
             [
               ["siege", isKing ? "Throne" : "Siege"],
+              ["campaign", "Campaign"],
               ["dispatches", "Dispatches"],
               ["chronicle", "Chronicle"],
               ["how", "How it works"],
@@ -338,39 +340,11 @@ export default function App() {
                       Takes about a minute on Sepolia. You'll confirm one transaction, sign one free decryption permit, then settle the verdict.
                     </span>
                     {reign && (
-                      <button className="btn ghost" disabled={!splitOk || !!run} onClick={practiceMarch}>
-                        Practice first, no wallet needed
+                      <button className="btn ghost" disabled={!!run} onClick={() => setTab("campaign")}>
+                        No wallet? Play the 5-mission Campaign
                       </button>
                     )}
                   </div>
-                  {practice.log.length > 0 && (
-                    <section aria-label="Practice dispatches">
-                      <h3 className="section-title">Practice dispatches</h3>
-                      <p className="muted small">Off-chain, against a hidden practice garrison. Read your gate counts like a real attacker would.</p>
-                      <ul className="ledger">
-                        {practice.log.slice(0, 6).map((a, i) => (
-                          <li key={practice.log.length - i} className="ledger-row">
-                            <span className="mono">{a.split.join(" · ")}</span>
-                            <span className={`tag ${a.breached ? "fell" : "held"}`}>{a.breached ? "fell" : "held"}</span>
-                            <span className="dispatch-open">
-                              <span className="seal" aria-hidden>
-                                ✶
-                              </span>
-                              {a.gatesWon} / 5
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      {practice.revealed ? (
-                        <p className="note">
-                          Practice garrison was <span className="mono">{practice.garrison.join(" · ")}</span>.{" "}
-                          <button className="btn small ghost" onClick={() => setPractice({ garrison: randomGarrison(), log: [], revealed: false })}>
-                            New practice keep
-                          </button>
-                        </p>
-                      ) : null}
-                    </section>
-                  )}
                 </>
               )}
               {wallet && !isKing && <WarNotes address={wallet.address} sieges={keep.sieges} />}
@@ -378,6 +352,19 @@ export default function App() {
             </>
           )}
 
+          {tab === "campaign" && (
+            <Campaign
+              split={split}
+              setSplit={setSplit}
+              onFocusGate={setFocusGate}
+              runPractice={runPractice}
+              busy={!!run}
+              onGoReal={() => {
+                setTab("siege");
+                setPhase("idle");
+              }}
+            />
+          )}
           {tab === "dispatches" && keep && <Dispatches keep={keep} signer={wallet?.signer ?? null} address={wallet?.address ?? null} onConnect={connect} />}
           {tab === "chronicle" && keep && <Chronicle keep={keep} signer={wallet?.signer ?? null} onConnect={connect} onReplay={setReplay} onDone={refresh} />}
           {tab === "how" && <HowItWorks />}
@@ -389,8 +376,7 @@ export default function App() {
           onClose={() => setBriefing(false)}
           onPractice={() => {
             setBriefing(false);
-            setTab("siege");
-            practiceMarch();
+            setTab("campaign");
           }}
         />
       )}

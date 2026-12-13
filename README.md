@@ -5,7 +5,8 @@
 The King hides 100 soldiers across five gates. Challengers send their own hidden split. The contract fights every gate under encrypted random fog and reveals **one bit**: did the keep hold or fall? Each attacker privately learns how many gates they took, and can share that dispatch with allies. The defence stays secret across many sieges. When a reign finally falls, its whole history is unsealed so anyone can verify every fight.
 
 - **Live contract (Sepolia):** [`0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5`](https://sepolia.etherscan.io/address/0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5)
-- **App:** see `web/`. The deployed URL is added here once it's verified.
+- **Play:** https://fogkeep-game.vercel.app (MetaMask on Sepolia for real sieges, or the no-wallet Campaign)
+- **Source:** https://github.com/Paulos-ui/fogkeep
 
 ## Why this game needs FHE
 

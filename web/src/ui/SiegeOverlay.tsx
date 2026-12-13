@@ -25,9 +25,9 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
         {run.practice && !run.outcome ? (
           <>
             <h2 id="siege-title" className="display">
-              Practice march…
+              The army marches into the fog…
             </h2>
-            <p className="muted">Simulated in your browser against a hidden practice garrison. On Sepolia this same fight runs inside FHE ciphertext.</p>
+            <p className="muted">Campaign fights are simulated in your browser with the contract's exact rules. On Sepolia the same fight runs inside FHE ciphertext.</p>
           </>
         ) : !run.outcome ? (
           <>
@@ -72,7 +72,7 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
           </>
         ) : (
           <div className={`verdict ${run.outcome.breached ? "fell" : "held"}`}>
-            <div className="verdict-kicker">{run.practice ? "Practice siege · off-chain" : `Siege #${run.outcome.siegeId}`}</div>
+            <div className="verdict-kicker">{run.practice ? "Campaign siege · simulated off-chain" : `Siege #${run.outcome.siegeId}`}</div>
             <h2 id="siege-title" className="display verdict-title">
               {run.outcome.breached ? "The keep has fallen." : "The keep holds."}
             </h2>
@@ -85,8 +85,8 @@ export default function SiegeOverlay({ run, onClose }: { run: SiegeRun; onClose:
             <p className="muted">
               {run.practice
                 ? run.outcome.breached
-                  ? "You broke the practice keep. The real one is on Sepolia, held by a real player."
-                  : "Use your dispatch to adjust: which gates are thin? Try again."
+                  ? "The walls are yours. Close this to see the garrison revealed."
+                  : "Read the dispatch, shift your soldiers, and march again."
                 : run.outcome.breached
                   ? "Your army now garrisons the walls. Your split is the new secret defence."
                   : "The world saw only “held”. Your gate count is yours alone. Share it with an ally, or keep it."}
