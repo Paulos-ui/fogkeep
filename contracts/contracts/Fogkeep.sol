@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint8, euint16, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint16, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 
 /// @title FOGKEEP
 /// @notice King-of-the-hill siege over an encrypted Colonel Blotto duel.
@@ -10,6 +11,9 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 /// Each gate is fought under encrypted random fog. Only one bit ("breached") is ever made
 /// public per siege; the attacker privately learns how many gates fell. When a reign ends,
 /// its full history can be unsealed for anyone to verify.
+/// @dev War Chest: every siege pays an encrypted tribute in Crowns (ERC-7984) into the keep.
+/// Only the King can see the chest; they may collect it, and a breach seizes the rest.
+/// A siege whose tribute is not paid in full is invalid, and nobody learns why.
 contract Fogkeep is ZamaEthereumConfig {
     uint8 public constant GATES = 5;
     uint8 public constant ARMY = 100;
@@ -57,6 +61,13 @@ contract Fogkeep is ZamaEthereumConfig {
     /// @dev Last reinforcement verdict, readable by the King only.
     ebool private _lastReinforceAccepted;
 
+    /// @notice Confidential currency (ERC-7984) used for siege tribute.
+    IERC7984 public immutable crowns;
+    /// @notice Tribute every siege pays into the war chest.
+    uint64 public constant TRIBUTE = 10;
+    /// @dev Encrypted Crowns held for the current King. Readable by the King only.
+    euint64 private _warChest;
+
     event KeepClaimed(uint256 indexed reignId, address indexed king);
     event SiegeLaid(uint256 indexed siegeId, uint256 indexed reignId, address indexed attacker);
     event SiegeResolved(uint256 indexed siegeId, uint256 indexed reignId, address indexed attacker, bool breached);
@@ -64,6 +75,8 @@ contract Fogkeep is ZamaEthereumConfig {
     event DispatchShared(uint256 indexed siegeId, address indexed attacker, address indexed ally);
     event Reinforced(uint256 indexed reignId);
     event ChronicleUnsealed(uint256 indexed reignId, uint32 fromSiege, uint32 toSiege);
+    event WarChestCollected(uint256 indexed reignId, address indexed king);
+    event WarChestSeized(uint256 indexed reignId, address indexed conqueror);
 
     error KeepAlreadyHeld();
     error NoKing();
@@ -76,6 +89,12 @@ contract Fogkeep is ZamaEthereumConfig {
     error ReinforceNotReady();
     error ReignStillStanding();
     error InvalidAlly();
+
+    constructor(IERC7984 crowns_) {
+        crowns = crowns_;
+        _warChest = FHE.asEuint64(0);
+        FHE.allowThis(_warChest);
+    }
 
     // ------------------------------------------------------------------
     // Genesis
@@ -108,7 +127,9 @@ contract Fogkeep is ZamaEthereumConfig {
         if (msg.sender == _reigns[reignId].king) revert KingCannotBesiege();
 
         euint8[5] memory a = _readSplit(split, proof);
-        ebool valid = _sumIs100(a);
+        // Tribute: ERC-7984 transfers never revert on low balance, they move 0. A siege that
+        // could not pay in full is invalid, so even "who was broke" stays confidential.
+        ebool valid = FHE.and(_sumIs100(a), _payTribute());
 
         siegeId = _sieges.length;
         Siege storage s = _sieges.push();
@@ -181,15 +202,34 @@ contract Fogkeep is ZamaEthereumConfig {
             return;
         }
 
-        // The surviving army garrisons the keep.
+        // The surviving army garrisons the keep, and seizes whatever the King left in the chest.
         r.fallen = true;
         r.endedAt = uint64(block.timestamp);
         emit ReignFallen(reignId, r.king, s.attacker, r.repelled);
+        _payOutWarChest(s.attacker);
+        emit WarChestSeized(reignId, s.attacker);
 
         for (uint8 i = 0; i < GATES; i++) {
             _garrison[i] = s.attack[i];
         }
         _startReign(s.attacker);
+    }
+
+    // ------------------------------------------------------------------
+    // War Chest
+    // ------------------------------------------------------------------
+
+    /// @notice The King takes the accumulated tribute. The amount stays encrypted end to end.
+    function collectWarChest() external {
+        uint256 reignId = _currentReign();
+        if (msg.sender != _reigns[reignId].king) revert NotKing();
+        _payOutWarChest(msg.sender);
+        emit WarChestCollected(reignId, msg.sender);
+    }
+
+    /// @notice Encrypted war chest handle. Only the current King can decrypt it.
+    function warChest() external view returns (euint64) {
+        return _warChest;
     }
 
     // ------------------------------------------------------------------
@@ -347,6 +387,26 @@ contract Fogkeep is ZamaEthereumConfig {
         return FHE.eq(sum, uint16(ARMY));
     }
 
+    /// @dev Pulls TRIBUTE Crowns from the attacker (this contract must be their ERC-7984 operator)
+    /// into the war chest. Returns whether the full tribute arrived, as an encrypted bool.
+    function _payTribute() private returns (ebool paidInFull) {
+        euint64 due = FHE.asEuint64(TRIBUTE);
+        FHE.allowTransient(due, address(crowns));
+        euint64 paid = crowns.confidentialTransferFrom(msg.sender, address(this), due);
+        paidInFull = FHE.eq(paid, TRIBUTE);
+        _warChest = FHE.add(_warChest, paid);
+        FHE.allowThis(_warChest);
+        FHE.allow(_warChest, _reigns[_reigns.length - 1].king);
+    }
+
+    /// @dev Sends the whole encrypted war chest to `to` and empties it.
+    function _payOutWarChest(address to) private {
+        FHE.allowTransient(_warChest, address(crowns));
+        crowns.confidentialTransfer(to, _warChest);
+        _warChest = FHE.asEuint64(0);
+        FHE.allowThis(_warChest);
+    }
+
     function _currentReign() private view returns (uint256) {
         if (_reigns.length == 0) revert NoKing();
         return _reigns.length - 1;
@@ -357,6 +417,7 @@ contract Fogkeep is ZamaEthereumConfig {
             FHE.allowThis(_garrison[i]);
             FHE.allow(_garrison[i], king);
         }
+        FHE.allow(_warChest, king);
         _reigns.push(
             Reign({
                 king: king,

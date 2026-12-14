@@ -8,12 +8,13 @@ import Allocator, { total } from "./ui/Allocator";
 import SiegeOverlay, { type SiegeRun } from "./ui/SiegeOverlay";
 import { Chronicle, Dispatches, HowItWorks, KingPanel, WarNotes, ago, saveDispatch, short } from "./ui/Panels";
 import { webglAvailable, type ScenePhase } from "./scene/webgl";
-import { EXPLORER, GATES, GATE_NAMES } from "./config";
+import { EXPLORER, GATES, GATE_NAMES, TRIBUTE } from "./config";
 import type { PracticeAttempt } from "./game/practice";
 import Campaign from "./ui/Campaign";
 import { Crest, Player, displayName, identity } from "./ui/Heraldry";
 import Briefing, { needsBriefing } from "./ui/Briefing";
 import CipherSeal from "./ui/CipherSeal";
+import Purse from "./ui/Purse";
 
 const KeepScene = lazy(() => import("./scene/KeepScene"));
 const POSTER = typeof location !== "undefined" && new URLSearchParams(location.search).has("poster");
@@ -287,6 +288,7 @@ export default function App() {
           <button className={`btn small sound-btn ${soundOn ? "on" : ""}`} aria-pressed={soundOn} onClick={() => sound.setEnabled(!soundOn)} title={soundOn ? "Mute" : "Unmute"}>
             <span aria-hidden>{soundOn ? "🔊" : "🔇"}</span> {soundOn ? "Sound on" : "Muted"}
           </button>
+          {wallet && <Purse signer={wallet.signer} address={wallet.address} refreshKey={keep?.sieges.length ?? 0} />}
           {wallet ? (
             <span className="addr" title={wallet.address}>
               <Player address={wallet.address} size={18} />
@@ -344,6 +346,9 @@ export default function App() {
             <p className="fog-line">
               <span className="fog-dot" aria-hidden /> Garrison sealed for {reign.siegeCount} siege{reign.siegeCount === 1 ? "" : "s"}. Nobody outside the throne has seen it.
             </p>
+            <p className="chest-line">
+              <span aria-hidden>♛</span> War chest: <span className="mono">▒▒▒</span> sealed. Every siege pays {TRIBUTE} Crowns in; a breach seizes it.
+            </p>
           </>
         )}
         {walletErr && <p className="error" role="alert">{walletErr}</p>}
@@ -396,7 +401,7 @@ export default function App() {
                 <>
                   <p className="lede">
                     {reign
-                      ? "Split exactly 100 soldiers across the five gates. Win three gates and the keep is yours. Your split stays encrypted, and so does theirs."
+                      ? `Split exactly 100 soldiers across the five gates. Win three gates and the keep, and its war chest, are yours. Each siege costs ${TRIBUTE} Crowns of tribute, paid encrypted.`
                       : "The keep is empty. Choose your secret garrison and claim it."}
                   </p>
                   <Allocator value={split} onChange={setSplit} onFocusGate={setFocusGate} disabled={!!run} />

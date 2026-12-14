@@ -37,6 +37,14 @@ Why: the King's garrison stays encrypted across many sieges, each fight leaks on
   - publicDecrypt + resolveSiege with KMS proof: ~20 s, returned `breached=false`, repelled=1
 - The frontend must show honest progress for roughly 40 s of sealing plus 20 s of resolving. This becomes the march and fog animation.
 
+## 2026-12-14: v2 War Chest (ERC-7984) live
+- Why: competitor review showed ThePit and Deadfall using ERC-7984 stakes, our biggest gap in Zama ecosystem fit.
+- Crowns `0x060C2F9C7fF94c4a88370D324D4fF20BEE19f4DC` is OpenZeppelin `ERC7984` (confidential-contracts 0.5.3) with a one-time 100-Crown purse. Fogkeep v2 `0xBE8E9E1636CD59513ab86D3E9E2662E52aA2d6C2` pulls a 10-Crown tribute per siege via `confidentialTransferFrom`. An unpaid tribute (transfer moves 0) ANDs into siege validity.
+- The encrypted war chest is King-only, can be collected with `collectWarChest()`, and is seized on a breach.
+- 47 mock tests pass. A siege with tribute costs 3.24M HCU.
+- Seeded on Sepolia: 3 tribute-paying repelled sieges, King-only chest read = 30, a breach seized the chest, Chronicle 4/4 unsealed. The v1 keep stays as an archive (7 sieges, verified Chronicle).
+- The slow connection caused several dropped runs. The seed script is idempotent for purses and operators and was resumed with retries.
+
 ## 2026-12-14: Live keep seeded and Chronicle verified on Sepolia
 - Played real MetaMask sieges from `0xa826…05cc` (sieges #1 and #2), both repelled.
 - `scripts/seed.ts` (developer test accounts 2–5, 0.006 test ETH funded) ran 3 repelled sieges and one breach. The breach was planned from the King's own decrypted garrison `30,30,20,10,10`, using split `0,0,24,62,14`. Reign 0 fell after 6 repels, and Warden Thornhold (`0x6E72…99CD`) now reigns.

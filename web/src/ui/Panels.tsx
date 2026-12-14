@@ -3,7 +3,8 @@ import { isAddress, type JsonRpcSigner } from "ethers";
 import type { KeepState, Reign, SiegeHeader } from "../chain/keep";
 import { explainError, loadSiegeHandles, readKeep } from "../chain/keep";
 import { readChronicleSiege, readDispatch, readGarrison, reinforceFlow, shareFlow, unsealFlow, type ChronicleRow } from "../game/actions";
-import { DEPLOY_BLOCK, EXPLORER, GATE_NAMES, REINFORCE_EVERY, REINFORCE_MAX_SHIFT } from "../config";
+import { DEPLOY_BLOCK, EXPLORER, GATE_NAMES, REINFORCE_EVERY, REINFORCE_MAX_SHIFT, TRIBUTE } from "../config";
+import { collectWarChest, readWarChest } from "../chain/crowns";
 import { sound } from "../audio/sound";
 import Allocator, { total } from "./Allocator";
 import { Player } from "./Heraldry";
@@ -292,6 +293,8 @@ export function KingPanel({ keep, signer, onDone, onFocusGate, onGarrison }: { k
       <p className="lede">
         You hold the keep. Only you can see your garrison. Attackers learn just one bit per siege, plus whatever their private dispatches whisper.
       </p>
+      <WarChest signer={signer} />
+      <h3 className="section-title">Garrison</h3>
       {!garrison ? (
         <button className="btn primary" onClick={reveal} disabled={busy}>
           {busy ? "Decrypting for your eyes…" : "Inspect my garrison"}
@@ -323,6 +326,64 @@ export function KingPanel({ keep, signer, onDone, onFocusGate, onGarrison }: { k
           )}
         </>
       )}
+      {msg && <p className="note" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+/** The King's encrypted treasury: tribute from every siege. Collect it, or risk it in a breach. */
+function WarChest({ signer }: { signer: JsonRpcSigner }) {
+  const [amount, setAmount] = useState<number | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const open = async () => {
+    setBusy("open");
+    setMsg(null);
+    try {
+      setAmount(await readWarChest(signer));
+      sound.play("crack");
+    } catch (e) {
+      setMsg(explainError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const collect = async () => {
+    setBusy("collect");
+    setMsg(null);
+    try {
+      await collectWarChest(signer);
+      sound.play("seal");
+      setMsg(`Collected${amount !== null ? ` ${amount} Crowns` : ""} into your purse. The transfer itself stayed encrypted.`);
+      setAmount(0);
+    } catch (e) {
+      setMsg(explainError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="chest">
+      <div className="chest-head">
+        <span className="chest-icon" aria-hidden>
+          ♛
+        </span>
+        <div>
+          <div className="mission-kicker">War chest · only you can see it</div>
+          <div className="display chest-amount">{amount === null ? "Sealed" : `${amount} Crowns`}</div>
+        </div>
+      </div>
+      <p className="muted small">Every siege pays {TRIBUTE} Crowns in. Collect it now, or leave it to grow and risk a conqueror seizing it all.</p>
+      <div className="brief-cta">
+        <button className="btn" onClick={open} disabled={busy !== null}>
+          {busy === "open" ? "Unsealing…" : amount === null ? "Open the chest" : "Recount"}
+        </button>
+        <button className="btn primary" onClick={collect} disabled={busy !== null}>
+          {busy === "collect" ? "Collecting…" : "Collect tribute"}
+        </button>
+      </div>
       {msg && <p className="note" role="status">{msg}</p>}
     </div>
   );
@@ -524,6 +585,9 @@ export function HowItWorks() {
           Every 3 repelled sieges the King may secretly <strong>reinforce</strong>, moving up to 30 soldiers. Old intel goes stale.
         </li>
         <li>
+          <strong>The War Chest.</strong> Every siege pays {TRIBUTE} <strong>Crowns</strong>, a confidential ERC-7984 token, into the keep. Purses, tribute and the chest are all encrypted. Only the King can see the chest and collect it; a breach seizes whatever is left. A siege that can't pay simply fails, and nobody learns who was broke.
+        </li>
+        <li>
           When a reign falls, its <strong>Chronicle</strong> can be unsealed. Every garrison, attack and fog roll becomes public, and your browser re-checks every fight.
         </li>
       </ol>
@@ -556,6 +620,16 @@ export function HowItWorks() {
             <td>Gates won (dispatch)</td>
             <td>Attacker + chosen allies</td>
             <td>Everyone</td>
+          </tr>
+          <tr>
+            <td>Your Crowns purse</td>
+            <td>You only</td>
+            <td>You only</td>
+          </tr>
+          <tr>
+            <td>King's war chest</td>
+            <td>King only</td>
+            <td>Seized by the conqueror</td>
           </tr>
           <tr>
             <td>Held / fell</td>

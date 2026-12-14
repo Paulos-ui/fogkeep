@@ -2,7 +2,8 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
-import { Fogkeep, Fogkeep__factory } from "../types";
+import { Fogkeep } from "../types";
+import { deployWithCrowns } from "./helpers";
 
 type Split = [number, number, number, number, number];
 
@@ -22,9 +23,7 @@ describe("Fogkeep", function () {
     if (!fhevm.isMock) {
       this.skip();
     }
-    const factory = (await ethers.getContractFactory("Fogkeep")) as Fogkeep__factory;
-    keep = (await factory.deploy()) as Fogkeep;
-    keepAddress = await keep.getAddress();
+    ({ keep, keepAddress } = await deployWithCrowns([king, alice, bob, carol]));
   });
 
   async function encryptSplit(signer: HardhatEthersSigner, split: Split) {

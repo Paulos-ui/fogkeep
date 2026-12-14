@@ -32,10 +32,13 @@ async function main() {
   const { address } = await deployments.get("Fogkeep");
   const keep = (await ethers.getContractAt("Fogkeep", address)) as unknown as Fogkeep;
 
-  const king = await keep.currentKing();
-  const reignId = (await keep.reignCount()) - 1n;
-  const reign = await keep.getReign(reignId);
+  const crowns = await ethers.getContractAt("Crowns", await keep.crowns());
+  const fresh = (await keep.reignCount()) === 0n;
+  const king = fresh ? deployer.address : await keep.currentKing();
+  const reignId = fresh ? 0n : (await keep.reignCount()) - 1n;
+  const reign = fresh ? { repelled: 0 } : await keep.getReign(reignId);
   const pending = await keep.hasPendingSiege();
+  log(`crowns ${await crowns.getAddress()} (fresh keep: ${fresh})`);
   const fee = await ethers.provider.getFeeData();
   const gasPrice = fee.maxFeePerGas ?? fee.gasPrice ?? 0n;
 
@@ -113,6 +116,26 @@ async function main() {
     }
   }
 
+  // Everyone gets a purse; attackers approve the keep to pull siege tribute (ERC-7984 operator).
+  const keepAddr = address;
+  for (const p of [deployer, ...attackers]) {
+    if (!(await crowns.hasClaimed(p.address))) {
+      await (await crowns.connect(p).claimPurse()).wait();
+      log(`${p.address.slice(0, 8)} claimed 100 Crowns`);
+    }
+    if (p !== deployer && !(await crowns.isOperator(p.address, keepAddr))) {
+      await (await crowns.connect(p).setOperator(keepAddr, 2n ** 47n)).wait();
+      log(`${p.address.slice(0, 8)} approved the keep as Crowns operator`);
+    }
+  }
+
+  // A fresh keep: the deployer claims it with a known demo garrison.
+  if (fresh) {
+    const s = await split(deployer, [30, 30, 20, 10, 10]);
+    await (await keep.connect(deployer).claimEmptyKeep(s.handles, s.proof)).wait();
+    log("deployer claimed the empty keep");
+  }
+
   // The deployer-King reads their own garrison (ACL-permitted) to plan the demo breach.
   const g = await keep.getGarrison();
   const garrison: number[] = [];
@@ -134,6 +157,10 @@ async function main() {
   }
 
   // Breach: beat the three weakest gates by more than the fog range.
+  // The King peeks at their own war chest before the breach seizes it.
+  const chest = Number(await fhevm.userDecryptEuint(FhevmType.euint64, await keep.warChest(), address, deployer));
+  log(`war chest before the breach (King-only view): ${chest} Crowns`);
+
   const order = [0, 1, 2, 3, 4].sort((a, b) => garrison[a] - garrison[b]).slice(0, 3);
   const win = [0, 0, 0, 0, 0];
   order.forEach((i) => (win[i] = garrison[i] + 4));

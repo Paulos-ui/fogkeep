@@ -17,6 +17,12 @@ export const FOGKEEP_ABI = [
   "function getSiegeHandles(uint256 siegeId) view returns (bytes32[5] attack, bytes32[5] defence, bytes32[5] fogAttack, bytes32[5] fogDefence, bytes32 gatesWon, bytes32 breachedEnc)",
   "function getGarrison() view returns (bytes32[5])",
   "function lastReinforceAccepted() view returns (bytes32)",
+  "function crowns() view returns (address)",
+  "function warChest() view returns (bytes32)",
+  "function collectWarChest()",
+  "event WarChestCollected(uint256 indexed reignId, address indexed king)",
+  "event WarChestSeized(uint256 indexed reignId, address indexed conqueror)",
+  "error ERC7984UnauthorizedSpender(address holder, address spender)",
   "event SiegeLaid(uint256 indexed siegeId, uint256 indexed reignId, address indexed attacker)",
   "event SiegeResolved(uint256 indexed siegeId, uint256 indexed reignId, address indexed attacker, bool breached)",
   "event DispatchShared(uint256 indexed siegeId, address indexed attacker, address indexed ally)",
@@ -45,4 +51,16 @@ export const CUSTOM_ERROR_TEXT: Record<string, string> = {
   ReignStillStanding: "The chronicle opens only after a reign falls.",
   InvalidAlly: "Choose another address as your ally.",
   UnknownSiege: "Unknown siege.",
+  ERC7984UnauthorizedSpender: "The keep is not yet allowed to collect your tribute. Approve it and march again.",
+  AlreadyClaimed: "You already claimed your starting purse.",
 };
+
+/** Crowns: ERC-7984 confidential token (OpenZeppelin) with a one-time free purse. */
+export const CROWNS_ABI = [
+  "function claimPurse()",
+  "function hasClaimed(address) view returns (bool)",
+  "function setOperator(address operator, uint48 until)",
+  "function isOperator(address holder, address spender) view returns (bool)",
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
+  "error AlreadyClaimed()",
+] as const;

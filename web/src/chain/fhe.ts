@@ -1,6 +1,9 @@
 import { createInstance, initSDK, SepoliaConfig, type FhevmInstance } from "@zama-fhe/relayer-sdk/web";
 import type { BrowserProvider, JsonRpcSigner } from "ethers";
-import { FOGKEEP_ADDRESS, PUBLIC_RPC } from "../config";
+import { CROWNS_ADDRESS, FOGKEEP_ADDRESS, PUBLIC_RPC } from "../config";
+
+/** Contracts a decryption permit covers: the keep (dispatches, garrison, war chest) and the Crowns token (purses). */
+const PERMIT_CONTRACTS = [FOGKEEP_ADDRESS, CROWNS_ADDRESS];
 
 let instancePromise: Promise<FhevmInstance> | null = null;
 
@@ -53,7 +56,7 @@ async function getPermit(signer: JsonRpcSigner): Promise<Permit> {
   const keypair = fhe.generateKeypair();
   const start = Math.floor(Date.now() / 1000);
   const days = 1;
-  const eip712 = fhe.createEIP712(keypair.publicKey, [FOGKEEP_ADDRESS], start, days);
+  const eip712 = fhe.createEIP712(keypair.publicKey, PERMIT_CONTRACTS, start, days);
   const signature = await signer.signTypedData(
     eip712.domain as never,
     { UserDecryptRequestVerification: [...eip712.types.UserDecryptRequestVerification] },
@@ -68,17 +71,21 @@ export function hasPermitFor(user: string | null) {
 }
 
 /** Decrypts handles the connected wallet is allowed to read (ACL). Retries while the coprocessor catches up. */
-export async function userDecrypt(signer: JsonRpcSigner, handles: string[]): Promise<Record<string, bigint | boolean>> {
+export async function userDecrypt(
+  signer: JsonRpcSigner,
+  handles: string[],
+  contractAddress: string = FOGKEEP_ADDRESS,
+): Promise<Record<string, bigint | boolean>> {
   const fhe = await getFhe();
   const p = await getPermit(signer);
-  const pairs = handles.map((handle) => ({ handle, contractAddress: FOGKEEP_ADDRESS }));
+  const pairs = handles.map((handle) => ({ handle, contractAddress }));
   const res = await withRetry(() =>
     fhe.userDecrypt(
       pairs,
       p.keypair.privateKey,
       p.keypair.publicKey,
       p.signature.replace(/^0x/, ""),
-      [FOGKEEP_ADDRESS],
+      PERMIT_CONTRACTS,
       p.user,
       p.start,
       p.days,

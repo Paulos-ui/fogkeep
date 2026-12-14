@@ -265,6 +265,14 @@ button { font: inherit; }
 .poster-title .wordmark { font-size: 5.2rem; letter-spacing: 0.24em; line-height: 1; }
 .poster-tag { font-size: 2rem; font-style: italic; color: var(--parchment); margin-top: 10px; }
 .poster-meta { margin-top: 14px; font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cipher); }
+.purse { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border: 1px solid var(--lantern-dim); border-radius: 999px; background: rgba(231, 165, 75, 0.08); }
+.purse-icon { color: var(--lantern); }
+.purse-amount { background: none; border: 0; color: var(--parchment); font-size: 1.05rem; cursor: pointer; padding: 4px 8px; }
+.chest-line { display: flex; gap: 8px; margin: 8px 0 0; color: var(--lantern); font-size: 0.86rem; }
+.chest { border: 1px solid var(--lantern-dim); background: linear-gradient(135deg, rgba(231, 165, 75, 0.12), transparent 70%); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+.chest-head { display: flex; gap: 12px; align-items: center; }
+.chest-icon { font-size: 1.8rem; color: var(--lantern); text-shadow: 0 0 14px rgba(231, 165, 75, 0.6); }
+.chest-amount { font-size: 1.5rem; color: var(--parchment); }
 .command-tip { font-size: 0.8rem; color: var(--muted); margin: -4px 0 10px; }
 .command-tip strong { color: var(--lantern); font-weight: 600; }
 .sound-btn { background: var(--slate); }

@@ -2,14 +2,16 @@ import type { JsonRpcSigner, TransactionReceipt } from "ethers";
 import { encryptSplit, publicDecrypt, userDecrypt } from "../chain/fhe";
 import { loadSiegeHandles, readKeep, writeKeep } from "../chain/keep";
 import { GATES } from "../config";
+import { armPurse } from "../chain/crowns";
 
-export type StepId = "encrypt" | "sign" | "seal" | "permit" | "dispatch" | "verdict" | "resolve";
+export type StepId = "arm" | "encrypt" | "sign" | "seal" | "permit" | "dispatch" | "verdict" | "resolve";
 export type StepState = "pending" | "active" | "done" | "error";
 export type OnStep = (id: StepId, state: StepState, detail?: string) => void;
 
 export const SIEGE_STEPS: { id: StepId; label: string; hint: string }[] = [
+  { id: "arm", label: "Preparing your war purse", hint: "First siege only: claim 100 free Crowns and let the keep collect its 10-Crown tribute (two quick transactions)." },
   { id: "encrypt", label: "Encrypting your army", hint: "Your split is encrypted in this browser. It never leaves as plaintext." },
-  { id: "sign", label: "Signing the march", hint: "Confirm the transaction in your wallet." },
+  { id: "sign", label: "Signing the march", hint: "Confirm the transaction. It also pays 10 Crowns of tribute, encrypted, into the King's war chest." },
   { id: "seal", label: "Sealing the siege on Sepolia", hint: "The block is being mined. The coprocessor fights every gate under fog." },
   { id: "permit", label: "Unsealing your dispatch", hint: "Sign once (free, off-chain) so only you can read your report." },
   { id: "dispatch", label: "Reading your private dispatch", hint: "Zama's KMS re-encrypts the result for your key only." },
@@ -47,6 +49,7 @@ async function run<T>(id: StepId, on: OnStep, fn: () => Promise<T>, detail?: (v:
 export async function laySiegeFlow(signer: JsonRpcSigner, split: number[], on: OnStep): Promise<SiegeOutcome> {
   const user = await signer.getAddress();
   const keep = writeKeep(signer);
+  await run("arm", on, () => armPurse(signer), () => "purse ready");
   const enc = await run("encrypt", on, () => encryptSplit(user, split));
   const tx = await run("sign", on, () => keep.laySiege(enc.handles, enc.proof), (t) => t.hash);
   const receipt = await run("seal", on, async () => (await tx.wait())!, (r) => `block ${r.blockNumber}`);

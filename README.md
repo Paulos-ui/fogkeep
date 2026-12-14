@@ -4,7 +4,10 @@
 
 The King hides 100 soldiers across five gates. Challengers send their own hidden split. The contract fights every gate under encrypted random fog and reveals **one bit**: did the keep hold or fall? Each attacker privately learns how many gates they took, and can share that dispatch with allies. The defence stays secret across many sieges. When a reign finally falls, its whole history is unsealed so anyone can verify every fight.
 
-- **Live contract (Sepolia):** [`0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5`](https://sepolia.etherscan.io/address/0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5)
+- **Live contracts (Sepolia, v2 with War Chest):**
+  - Fogkeep [`0xBE8E9E1636CD59513ab86D3E9E2662E52aA2d6C2`](https://sepolia.etherscan.io/address/0xBE8E9E1636CD59513ab86D3E9E2662E52aA2d6C2)
+  - Crowns, ERC-7984 [`0x060C2F9C7fF94c4a88370D324D4fF20BEE19f4DC`](https://sepolia.etherscan.io/address/0x060C2F9C7fF94c4a88370D324D4fF20BEE19f4DC)
+  - v1 archive (no token; 7 sieges and a verified Chronicle) [`0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5`](https://sepolia.etherscan.io/address/0xe8392C1d6f6b83bFD243c0EEaE23FEA8F9ACdAB5)
 - **Play:** https://fogkeep-game.vercel.app (MetaMask on Sepolia for real sieges, or the no-wallet Campaign)
 - **Source:** https://github.com/Paulos-ui/fogkeep
 
@@ -65,6 +68,14 @@ sequenceDiagram
 7. **Reinforce:** after every 3 repelled sieges the King submits a new split. It is accepted only if the total moved (Σ|new−old|, computed in FHE) is ≤ 30. Only the King learns whether it was accepted.
 8. **Chronicle:** after a fall, `unsealChronicle` (paginated) makes every attack, garrison, fog roll and gate count publicly decryptable. The app re-derives each gate and checks it against the contract's encrypted result.
 
+## The War Chest (ERC-7984)
+
+- **Crowns** is a confidential ERC-7984 token, built on OpenZeppelin's audited `ERC7984`. Every player can claim a free 100-Crown purse once, and balances are encrypted.
+- Players approve the keep as an ERC-7984 **operator**. Each `laySiege` then pulls a **10-Crown tribute** with `confidentialTransferFrom`, inside the same encrypted transaction.
+- ERC-7984 transfers don't revert on a low balance; they move 0. So the contract checks `paid == 10` homomorphically and ANDs it into the siege's validity. **An unpaid siege fails, and nobody learns who was broke.**
+- Tribute accumulates in an encrypted **war chest** that only the King can decrypt. The King can `collectWarChest()` at any time. A breach transfers whatever is left to the conqueror.
+- Measured: `laySiege` with tribute costs 3.24M HCU, 16% of the 20M per-transaction limit.
+
 ## Who can see what
 
 | Value | During the reign | After it falls |
@@ -73,6 +84,8 @@ sequenceDiagram
 | Attacker's split | That attacker | Everyone |
 | Fog rolls | Nobody | Everyone |
 | Gates won | Attacker + chosen allies | Everyone |
+| Crowns purse | Holder only | Holder only |
+| King's war chest | King only | Seized by the conqueror |
 | Held / fell | Everyone | Everyone |
 
 ## Fairness
