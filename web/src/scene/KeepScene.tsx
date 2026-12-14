@@ -28,6 +28,8 @@ export type SceneProps = {
   /** Per-gate result when known (Chronicle replay). */
   gateFalls?: boolean[] | null;
   reducedMotion: boolean;
+  /** Freeze rendering while the FHE engine works, so the CPU goes to encryption. */
+  paused?: boolean;
   /** Click a gate to send 5 soldiers there (+5), right-click to pull 5 back (-5). */
   onGateCommand?: (gate: number, delta: number) => void;
   onGateHover?: (gate: number | null) => void;
@@ -723,7 +725,7 @@ function Scene(props: SceneProps) {
 
 export default function KeepScene(props: SceneProps) {
   return (
-    <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 38, near: 0.1, far: 220, position: [0, 12, 28] }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+    <Canvas frameloop={props.paused ? "never" : "always"} shadows dpr={[1, 1.5]} camera={{ fov: 38, near: 0.1, far: 220, position: [0, 12, 28] }} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <Scene {...props} />
     </Canvas>
   );

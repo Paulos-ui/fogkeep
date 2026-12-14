@@ -10,7 +10,11 @@ export type OnStep = (id: StepId, state: StepState, detail?: string) => void;
 
 export const SIEGE_STEPS: { id: StepId; label: string; hint: string }[] = [
   { id: "arm", label: "Preparing your war purse", hint: "First siege only: claim 100 free Crowns and let the keep collect its 10-Crown tribute (two quick transactions)." },
-  { id: "encrypt", label: "Encrypting your army", hint: "Your split is encrypted in this browser. It never leaves as plaintext." },
+  {
+    id: "encrypt",
+    label: "Encrypting your army",
+    hint: "Your split is encrypted in this browser and never leaves as plaintext. The first time, the FHE engine loads (up to a minute on slower PCs). If Chrome says the page is unresponsive, choose “Wait”.",
+  },
   { id: "sign", label: "Signing the march", hint: "Confirm the transaction. It also pays 10 Crowns of tribute, encrypted, into the King's war chest." },
   { id: "seal", label: "Sealing the siege on Sepolia", hint: "The block is being mined. The coprocessor fights every gate under fog." },
   { id: "permit", label: "Unsealing your dispatch", hint: "Sign once (free, off-chain) so only you can read your report." },

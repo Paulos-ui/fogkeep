@@ -3,7 +3,6 @@ import type { JsonRpcSigner } from "ethers";
 import { connectWallet, explainError, injected, loadKeep, type KeepState } from "./chain/keep";
 import { claimFlow, laySiegeFlow, resolveFlow, type ChronicleRow, type StepId, type StepState } from "./game/actions";
 import { sound } from "./audio/sound";
-import { getFhe } from "./chain/fhe";
 import Allocator, { total } from "./ui/Allocator";
 import SiegeOverlay, { type SiegeRun } from "./ui/SiegeOverlay";
 import { Chronicle, Dispatches, HowItWorks, KingPanel, WarNotes, ago, saveDispatch, short } from "./ui/Panels";
@@ -50,6 +49,7 @@ export default function App() {
   const [briefing, setBriefing] = useState(needsBriefing);
   const [marchBanner, setMarchBanner] = useState<string | null>(null);
   const [sealKey, setSealKey] = useState(0);
+  const [fheBusy, setFheBusy] = useState(false);
   const reducedMotion = useReducedMotion();
   const has3d = useMemo(webglAvailable, []);
 
@@ -60,13 +60,6 @@ export default function App() {
     } catch (e) {
       setLoadErr(explainError(e));
     }
-  }, []);
-
-  // Warm up the FHE engine (WASM + network keys) while the player plans, so the first
-  // siege does not wait ~40 s for downloads.
-  useEffect(() => {
-    const t = setTimeout(() => getFhe().catch(() => undefined), 1500);
-    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -119,6 +112,8 @@ export default function App() {
 
   const step = (id: StepId, state: StepState, detail?: string) => {
     setRun((r) => (r ? { ...r, steps: { ...r.steps, [id]: { state, detail } } } : r));
+    // Loading and running the FHE engine is CPU-heavy on the main thread: rest the 3D scene meanwhile.
+    if (id === "encrypt") setFheBusy(state === "active");
     if (id === "seal" && state === "active") sound.play("drums");
     if (id === "encrypt" && state === "done") sound.play("seal");
   };
@@ -262,7 +257,7 @@ export default function App() {
       <div className="stage">
         {has3d ? (
           <Suspense fallback={<div className="stage-fallback">Raising the keep…</div>}>
-            <KeepScene allocation={sceneAllocation} phase={scenePhase} fog={sceneFog} focusGate={focusGate} gateFalls={replay ? replay.gateFalls.map((f) => f && replay.valid) : null} reducedMotion={reducedMotion} onGateCommand={canCommand ? gateCommand : undefined} />
+            <KeepScene allocation={sceneAllocation} phase={scenePhase} fog={sceneFog} focusGate={focusGate} gateFalls={replay ? replay.gateFalls.map((f) => f && replay.valid) : null} reducedMotion={reducedMotion} paused={fheBusy} onGateCommand={canCommand ? gateCommand : undefined} />
           </Suspense>
         ) : (
           <FlatKeep allocation={sceneAllocation} />
